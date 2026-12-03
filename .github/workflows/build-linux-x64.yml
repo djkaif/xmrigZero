@@ -1,0 +1,60 @@
+
+name: Build XMRig Zero
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux x86-64
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git \
+            build-essential \
+            cmake \
+            automake \
+            libtool \
+            autoconf \
+            wget
+
+      - name: Build static dependencies
+        run: |
+          cd scripts
+          ./build_deps.sh
+
+      - name: Configure XMRig
+        run: |
+          mkdir build
+          cd build
+          cmake .. -DXMRIG_DEPS=scripts/deps
+
+      - name: Compile XMRig
+        run: |
+          cd build
+          make -j"$(nproc)"
+
+      - name: Verify executable
+        run: |
+          ./build/xmrig --version
+          sha256sum build/xmrig > build/xmrig.sha256
+
+      - name: Upload Linux binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: xmrig-zero-linux-x64
+          path: |
+            build/xmrig
+            build/xmrig.sha256
+          retention-days: 14
